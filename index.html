@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>河內塔大冒險 - 遞迴教學實驗室</title>
+    <title>河內塔大冒險 - 遞迴教學實驗室v1.2</title>
     <style>
         :root {
             /* 糖果色系配色 */
@@ -293,12 +293,12 @@
 
         /* NPC 對話框 */
         #npc-bubble {
-            position: fixed;
-            bottom: 20px;
-            right: 420px; /* Panel width + gap */
+            position: absolute; /* 改為絕對定位，相對於 #game-area */
+            top: 20px;          /* 移至上方 */
+            right: 20px;        /* 靠右 (不擋住 Header 或 Panel) */
             background: white;
             padding: 15px 20px;
-            border-radius: 20px 20px 0 20px;
+            border-radius: 20px; /* 改為圓潤造型 */
             box-shadow: 0 5px 15px rgba(0,0,0,0.1);
             max-width: 250px;
             z-index: 50;
