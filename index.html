@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>河內塔大冒險 - 遞迴教學實驗室</title>
+    <style>
+        :root {
+            /* 糖果色系配色 */
+            --bg-color: #FFF9F0;
+            --panel-bg: #FFFFFF;
+            --primary-color: #FF8BA7; /* 粉紅 */
+            --secondary-color: #4ECDC4; /* 青綠 */
+            --accent-color: #FFD93D; /* 亮黃 */
+            --text-color: #2C3E50;
+            --text-light: #95A5A6;
+            --rod-color: #D7B29D;
+            --base-color: #8D6E63;
+            --shadow: 0 4px 6px rgba(0,0,0,0.1);
+            --border-radius: 12px;
+        }
+
+        * { box-sizing: border-box; user-select: none; }
+        
+        body {
+            font-family: 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden; /* 防止拖曳時捲動 */
+        }
+
+        /* --- Header --- */
+        header {
+            background: var(--panel-bg);
+            padding: 10px 20px;
+            box-shadow: var(--shadow);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+            flex-shrink: 0;
+        }
+
+        h1 { margin: 0; font-size: 1.5rem; color: var(--secondary-color); text-shadow: 1px 1px 0 var(--text-color); }
+        .stats-bar { display: flex; gap: 20px; align-items: center; }
+        .stat-badge {
+            background: #f0f0f0;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+        .stat-highlight { color: var(--primary-color); font-size: 1.3rem; }
+
+        /* --- Main Layout --- */
+        main {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 60px);
+        }
+
+        /* --- Game Area (Left) --- */
+        #game-area {
+            flex: 2;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 50px;
+            background: radial-gradient(circle at center, #fff 0%, var(--bg-color) 100%);
+        }
+
+        .tower-container {
+            display: flex;
+            justify-content: space-around;
+            width: 90%;
+            height: 80%;
+            position: relative;
+        }
+
+        .tower {
+            width: 28%;
+            position: relative;
+            display: flex;
+            flex-direction: column-reverse; /* 盤子從下往上堆 */
+            align-items: center;
+            cursor: pointer;
+            transition: background 0.2s;
+            border-radius: 10px 10px 0 0;
+        }
+        
+        .tower:hover { background-color: rgba(0,0,0,0.02); }
+        .tower.target-hover { background-color: rgba(78, 205, 196, 0.2); } /* 拖曳時的高亮 */
+
+        /* 柱子結構 */
+        .rod {
+            position: absolute;
+            bottom: 0;
+            width: 16px;
+            height: 100%;
+            background-color: var(--rod-color);
+            border-radius: 10px 10px 0 0;
+            z-index: 0;
+        }
+        
+        .base {
+            position: absolute;
+            bottom: -20px;
+            width: 100%;
+            height: 20px;
+            background-color: var(--base-color);
+            border-radius: 5px;
+            text-align: center;
+            color: white;
+            font-weight: bold;
+            line-height: 20px;
+            z-index: 0;
+        }
+
+        /* 盤子樣式 */
+        .disc {
+            height: 40px; /* 大盤子 */
+            border-radius: 20px;
+            border: 3px solid rgba(0,0,0,0.1);
+            z-index: 2;
+            position: relative; /* 若要在柱子內堆疊 */
+            margin-bottom: 2px;
+            transition: transform 0.1s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: rgba(255,255,255,0.8);
+            box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+        }
+
+        /* 盤子表情 (CSS 繪製) */
+        .disc::before, .disc::after {
+            content: '';
+            position: absolute;
+            background: #333;
+            transition: all 0.2s;
+        }
+        /* 眼睛 */
+        .disc::before {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            top: 12px;
+            left: 50%;
+            box-shadow: -12px 0 0 #333, 12px 0 0 #333; /* 兩隻眼 */
+            background: transparent;
+        }
+        /* 嘴巴 (微笑) */
+        .disc::after {
+            width: 16px; height: 8px;
+            border-bottom: 2px solid #333;
+            border-radius: 0 0 50% 50%;
+            top: 18px;
+            left: calc(50% - 8px);
+        }
+
+        /* 表情變化 */
+        .disc.happy { transform: scale(1.05); }
+        .disc.happy::after { /* 大笑 */
+            height: 10px; background: #333; border: none;
+        }
+        .disc.scared::before { /* 驚恐眼 */
+            width: 8px; height: 8px; box-shadow: -12px 0 0 #333, 12px 0 0 #333;
+        }
+        .disc.scared::after { /* 驚恐嘴 */
+            width: 10px; height: 10px; background: #333; border-radius: 50%; border: none; top: 20px; left: calc(50% - 5px);
+        }
+
+        /* 盤子顏色 (n=1 to 8) */
+        .disc[data-size="1"] { background: #FF6B6B; width: 35%; }
+        .disc[data-size="2"] { background: #FF9F43; width: 45%; }
+        .disc[data-size="3"] { background: #FECA57; width: 55%; }
+        .disc[data-size="4"] { background: #4ECDC4; width: 65%; }
+        .disc[data-size="5"] { background: #45B7D1; width: 75%; }
+        .disc[data-size="6"] { background: #A18CFF; width: 85%; }
+        .disc[data-size="7"] { background: #FF8BA7; width: 92%; }
+        .disc[data-size="8"] { background: #2C3E50; width: 100%; }
+
+        /* 拖曳中的樣式 */
+        .disc.dragging {
+            position: fixed; /* 脫離文檔流 */
+            pointer-events: none; /* 讓滑鼠事件穿透去偵測下方的柱子 */
+            opacity: 0.9;
+            z-index: 1000;
+            transform: scale(1.1) rotate(5deg);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+        
+        .disc.selected {
+            border: 3px dashed #333;
+            animation: bounce 0.5s infinite alternate;
+        }
+
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+
+        /* --- Panel Area (Right) --- */
+        #panel-area {
+            flex: 1;
+            max-width: 400px;
+            background: var(--panel-bg);
+            border-left: 2px solid #eee;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .control-group {
+            background: #F8F9FA;
+            padding: 15px;
+            border-radius: var(--border-radius);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .btn {
+            border: none;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.1s, filter 0.1s;
+            flex: 1;
+            min-width: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn:hover { filter: brightness(1.1); }
+        
+        .btn-primary { background: var(--secondary-color); color: white; }
+        .btn-danger { background: var(--primary-color); color: white; }
+        .btn-info { background: #45B7D1; color: white; }
+        .btn-warn { background: var(--accent-color); color: #333; }
+
+        input[type="range"] { flex: 1; cursor: pointer; }
+        label { font-weight: bold; }
+
+        /* 教學手風琴 */
+        details {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 0 rgba(0,0,0,0.05);
+        }
+        summary {
+            background: #fdfbf7;
+            padding: 12px;
+            cursor: pointer;
+            font-weight: bold;
+            list-style: none; /* 隱藏預設箭頭 */
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        summary::after { content: '+'; font-size: 1.2rem; }
+        details[open] summary::after { content: '-'; }
+        
+        .content { padding: 15px; font-size: 0.95rem; line-height: 1.6; color: #555; }
+        .content img { width: 100%; border-radius: 5px; }
+        .formula { background: #eee; padding: 5px; border-radius: 4px; font-family: monospace; color: #d63384; }
+
+        /* 紀錄區 */
+        .log-box {
+            background: #333;
+            color: #0f0;
+            font-family: monospace;
+            padding: 10px;
+            border-radius: 8px;
+            height: 150px;
+            overflow-y: auto;
+            font-size: 0.9rem;
+        }
+        .log-item { border-bottom: 1px solid #444; padding: 2px 0; }
+        .log-item.highlight { background: #555; color: #fff; }
+
+        /* NPC 對話框 */
+        #npc-bubble {
+            position: fixed;
+            bottom: 20px;
+            right: 420px; /* Panel width + gap */
+            background: white;
+            padding: 15px 20px;
+            border-radius: 20px 20px 0 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            max-width: 250px;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid var(--secondary-color);
+        }
+        #npc-bubble img { width: 40px; height: 40px; }
+        #npc-text { font-size: 0.9rem; font-weight: bold; }
+
+        @keyframes popIn { from{transform: scale(0); opacity: 0;} to{transform: scale(1); opacity: 1;} }
+
+        /* 彩帶特效 */
+        #confetti-canvas {
+            position: fixed; top:0; left:0; width:100%; height:100%; pointer-events: none; z-index: 999;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal {
+            background: white; padding: 30px; border-radius: 20px; text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            animation: slideDown 0.3s;
+            max-width: 400px;
+        }
+        @keyframes slideDown { from{transform: translateY(-50px); opacity:0;} to{transform:translateY(0); opacity:1;} }
+        
+        .toggle-switch {
+            display: flex; align-items: center; gap: 10px; font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="display:flex; align-items:center; gap:10px;">
+        <span style="font-size:2rem;">🗼</span>
+        <div>
+            <h1>河內塔大冒險</h1>
+            <small style="color:var(--text-light)">Tower of Hanoi</small>
+        </div>
+    </div>
+    
+    <div class="stats-bar">
+        <div class="stat-badge">
+            最少步數：<span id="min-moves" class="stat-highlight">15</span>
+        </div>
+        <div class="stat-badge">
+            目前步數：<span id="current-moves" class="stat-highlight">0</span>
+        </div>
+    </div>
+</header>
+
+<main>
+    <!-- 左側遊戲區 -->
+    <div id="game-area">
+        <div class="tower-container">
+            <!-- 柱子 A -->
+            <div class="tower" id="tower-0" data-id="0">
+                <div class="rod"></div>
+                <div class="base">A 起點</div>
+                <!-- 盤子會動態生成在這裡 -->
+            </div>
+            <!-- 柱子 B -->
+            <div class="tower" id="tower-1" data-id="1">
+                <div class="rod"></div>
+                <div class="base">B 暫存</div>
+            </div>
+            <!-- 柱子 C -->
+            <div class="tower" id="tower-2" data-id="2">
+                <div class="rod"></div>
+                <div class="base">C 終點</div>
+            </div>
+        </div>
+        
+        <!-- NPC 對話框 -->
+        <div id="npc-bubble">
+            <span style="font-size:30px;">🤖</span>
+            <div id="npc-text">歡迎！試著把所有盤子搬到 C 柱吧！記得大盤子不能壓在小盤子上喔。</div>
+        </div>
+    </div>
+
+    <!-- 右側控制面板 -->
+    <div id="panel-area">
+        <!-- 控制項 -->
+        <div class="control-group">
+            <div style="width:100%; display:flex; justify-content:space-between; margin-bottom:5px;">
+                <label>盤子數量 (N=<span id="n-val">4</span>)</label>
+                <div class="toggle-switch">
+                    <input type="checkbox" id="mode-toggle">
+                    <label for="mode-toggle" style="cursor:pointer; font-weight:normal; font-size:0.8rem;">👆 點擊模式</label>
+                </div>
+            </div>
+            <input type="range" id="disc-range" min="3" max="8" value="4">
+            <button class="btn btn-danger" onclick="game.reset()">🔄 重置</button>
+        </div>
+
+        <div class="control-group">
+            <button class="btn btn-warn" onclick="game.undo()">↩️ 撤銷</button>
+            <button class="btn btn-info" onclick="game.hint()">💡 提示</button>
+        </div>
+
+        <div class="control-group">
+            <label style="width:100%">🤖 自動解題 (速度)</label>
+            <input type="range" id="speed-range" min="100" max="1000" value="500" style="direction: rtl;">
+            <button class="btn btn-primary" id="btn-solve" onclick="game.startAutoSolve()">▶️ 開始演示</button>
+        </div>
+
+        <!-- 教學內容 -->
+        <details open>
+            <summary>📜 遊戲規則</summary>
+            <div class="content">
+                1. 一次只能移動一個盤子。<br>
+                2. 盤子只能從最上面拿取。<br>
+                3. <b>大盤子不能壓在小盤子上面</b>。<br>
+                4. 目標：全部移到 C 柱。
+            </div>
+        </details>
+
+        <details>
+            <summary>🧠 遞迴解法 (Recursive)</summary>
+            <div class="content">
+                要把 N 個盤子從 A 移到 C：<br>
+                1. 把上面的 <b>N-1</b> 個盤子視為一個「小塔」，先搬到 B。<br>
+                2. 把剩下的<b>最大盤 (第 N 個)</b> 搬到 C。<br>
+                3. 再把 B 的那堆小塔搬到 C。<br>
+                <hr>
+                公式：<span class="formula">T(n) = 2*T(n-1) + 1</span><br>
+                最少步數：<span class="formula">2^n - 1</span>
+            </div>
+        </details>
+        
+        <details>
+            <summary>📝 移動紀錄</summary>
+            <div class="content" style="padding:0;">
+                <div id="move-log" class="log-box"></div>
+                <button class="btn" style="width:100%; border-radius:0;" onclick="game.clearLog()">清除紀錄</button>
+            </div>
+        </details>
+    </div>
+</main>
+
+<canvas id="confetti-canvas"></canvas>
+
+<!-- 勝利彈窗 -->
+<div class="modal-overlay" id="win-modal">
+    <div class="modal">
+        <h2 style="color:var(--secondary-color)">🎉 遞迴通關！ 🎉</h2>
+        <p id="win-msg">你用了 XX 步完成了搬運！</p>
+        <p style="font-size:3rem;">🏆</p>
+        <button class="btn btn-primary" onclick="document.getElementById('win-modal').style.display='none'">太棒了！</button>
+    </div>
+</div>
+
+<script>
+/**
+ * 河內塔核心邏輯與介面控制
+ * 設計理念：
+ * 1. 狀態驅動 (State-Driven)：所有畫面渲染來自 state 物件。
+ * 2. 獨立性：CSS 處理視覺，JS 處理邏輯與 DOM 操作。
+ * 3. 雙輸入支援：同時監聽 Mouse 與 Click 事件。
+ */
+
+// 音效系統
+const AudioSys = {
+    ctx: null,
+    init() {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    },
+    play(type) {
+        if (!this.ctx) this.init();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        const now = this.ctx.currentTime;
+        if (type === 'error') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.exponentialRampToValueAtTime(50, now + 0.3);
+            gain.gain.setValueAtTime(0.5, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+            osc.start(now);
+            osc.stop(now + 0.3);
+        } else if (type === 'drop') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(400, now);
+            osc.frequency.exponentialRampToValueAtTime(200, now + 0.1);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+            osc.start(now);
+            osc.stop(now + 0.1);
+        } else if (type === 'win') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(400, now);
+            osc.frequency.linearRampToValueAtTime(800, now + 0.2);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.linearRampToValueAtTime(0, now + 0.5);
+            osc.start(now);
+            osc.stop(now + 0.5);
+        }
+    }
+};
+
+class HanoiGame {
+    constructor() {
+        this.towers = [[], [], []]; // 0:A, 1:B, 2:C. 存盤子大小 [4,3,2,1]
+        this.n = 4;
+        this.moves = 0;
+        this.history = []; // {towers, moves}
+        this.isSolving = false;
+        this.solveSpeed = 500;
+        this.clickMode = false;
+        this.selectedTower = null; // for click mode
+
+        // UI Elements
+        this.ui = {
+            towers: [0,1,2].map(i => document.getElementById(`tower-${i}`)),
+            moves: document.getElementById('current-moves'),
+            minMoves: document.getElementById('min-moves'),
+            nVal: document.getElementById('n-val'),
+            log: document.getElementById('move-log'),
+            npc: document.getElementById('npc-text')
+        };
+
+        this.initListeners();
+        this.reset();
+    }
+
+    initListeners() {
+        // 設定 N
+        document.getElementById('disc-range').addEventListener('input', (e) => {
+            this.n = parseInt(e.target.value);
+            this.ui.nVal.innerText = this.n;
+            this.reset();
+        });
+
+        // 速度
+        document.getElementById('speed-range').addEventListener('input', (e) => {
+            this.solveSpeed = parseInt(e.target.value);
+        });
+
+        // 模式切換
+        document.getElementById('mode-toggle').addEventListener('change', (e) => {
+            this.clickMode = e.target.checked;
+            this.selectedTower = null;
+            this.render();
+            this.say(this.clickMode ? "切換到點擊模式：先點來源，再點目標。" : "切換到拖曳模式：直接把盤子抓過去！");
+        });
+    }
+
+    reset() {
+        this.isSolving = false;
+        this.towers = [[], [], []];
+        // 初始 A 柱: n, n-1, ..., 1
+        for (let i = this.n; i >= 1; i--) {
+            this.towers[0].push(i);
+        }
+        this.moves = 0;
+        this.history = [];
+        this.saveState(); // 初始狀態入棧
+        this.selectedTower = null;
+        
+        this.updateStats();
+        this.render();
+        this.ui.log.innerHTML = '<div class="log-item">--- 遊戲開始 ---</div>';
+        this.say(`準備好了嗎？目標是 ${Math.pow(2, this.n) - 1} 步！`);
+        
+        document.getElementById('win-modal').style.display = 'none';
+        
+        // 重啟按鈕
+        document.getElementById('btn-solve').innerText = "▶️ 開始演示";
+        document.getElementById('btn-solve').disabled = false;
+    }
+
+    // 核心移動邏輯
+    moveDisc(fromIdx, toIdx, isAuto = false) {
+        const fromTower = this.towers[fromIdx];
+        const toTower = this.towers[toIdx];
+
+        if (fromTower.length === 0) return false;
+
+        const disc = fromTower[fromTower.length - 1];
+        const topOfTarget = toTower.length > 0 ? toTower[toTower.length - 1] : Infinity;
+
+        // 規則檢查
+        if (disc > topOfTarget) {
+            if (!isAuto) {
+                AudioSys.play('error');
+                this.say(`欸欸！不可以把大盤子 (${disc}) 壓在小盤子 (${topOfTarget}) 上啦！`, true);
+                // 視覺驚恐
+                this.flashScared(disc);
+            }
+            return false;
+        }
+
+        // 執行移動
+        this.saveState(); // 記錄移動前的狀態供 undo
+        fromTower.pop();
+        toTower.push(disc);
+        this.moves++;
+        
+        if (!isAuto) AudioSys.play('drop');
+        this.logMove(fromIdx, toIdx, disc);
+        this.updateStats();
+        this.render();
+        this.checkWin();
+        return true;
+    }
+
+    flashScared(discSize) {
+        // 找到該盤子 DOM 並加上 class
+        const discs = document.querySelectorAll('.disc');
+        discs.forEach(d => {
+            if (parseInt(d.dataset.size) === discSize) {
+                d.classList.add('scared');
+                setTimeout(() => d.classList.remove('scared'), 1000);
+            }
+        });
+    }
+
+    saveState() {
+        // 深拷貝狀態
+        this.history.push({
+            towers: JSON.parse(JSON.stringify(this.towers)),
+            moves: this.moves
+        });
+        if (this.history.length > 20) this.history.shift(); // 限制歷史長度
+    }
+
+    undo() {
+        if (this.isSolving) return;
+        if (this.history.length === 0) {
+            this.say("已經回到起點囉！");
+            return;
+        }
+        const prevState = this.history.pop();
+        this.towers = prevState.towers;
+        this.moves = prevState.moves;
+        this.updateStats();
+        this.render();
+        this.say("時光倒流術！");
+    }
+
+    updateStats() {
+        this.ui.moves.innerText = this.moves;
+        const min = Math.pow(2, this.n) - 1;
+        this.ui.minMoves.innerText = min;
+    }
+
+    checkWin() {
+        if (this.towers[2].length === this.n) {
+            AudioSys.play('win');
+            this.isSolving = false;
+            confettiLoop();
+            
+            const min = Math.pow(2, this.n) - 1;
+            const diff = this.moves - min;
+            let msg = `你用了 ${this.moves} 步完成！`;
+            if (diff === 0) msg += "<br>完美！達成最少步數神級操作！";
+            else msg += `<br>比最少步數多走了 ${diff} 步，加油！`;
+            
+            document.getElementById('win-msg').innerHTML = msg;
+            document.getElementById('win-modal').style.display = 'flex';
+            this.say("太神啦！恭喜通關！");
+        }
+    }
+
+    logMove(from, to, disc) {
+        const map = ['A', 'B', 'C'];
+        const div = document.createElement('div');
+        div.className = 'log-item';
+        div.innerText = `${this.moves}) ${map[from]} ➝ ${map[to]} (盤${disc})`;
+        this.ui.log.prepend(div);
+    }
+    
+    clearLog() {
+        this.ui.log.innerHTML = '';
+    }
+
+    say(text, isWarn = false) {
+        this.ui.npc.innerText = text;
+        this.ui.npc.parentElement.style.borderColor = isWarn ? '#FF6B6B' : '#4ECDC4';
+    }
+
+    // --- 渲染系統 ---
+    render() {
+        this.ui.towers.forEach((towerDiv, tIdx) => {
+            // 清空盤子 (保留 rod 和 base)
+            const discs = Array.from(towerDiv.querySelectorAll('.disc'));
+            discs.forEach(d => d.remove());
+
+            // 重繪盤子
+            this.towers[tIdx].forEach((size, idx) => {
+                const disc = document.createElement('div');
+                disc.className = 'disc';
+                disc.dataset.size = size;
+                disc.innerText = size; // 顯示數字
+                
+                // 點擊模式高亮
+                if (this.clickMode && this.selectedTower === tIdx && idx === this.towers[tIdx].length - 1) {
+                    disc.classList.add('selected');
+                    disc.classList.add('happy'); // 選中很開心
+                }
+
+                // 加入互動事件
+                if (!this.isSolving) {
+                    this.addInteraction(disc, tIdx);
+                }
+
+                towerDiv.appendChild(disc);
+            });
+            
+            // 點擊模式：給柱子加事件
+            towerDiv.onclick = (e) => {
+                if (!this.clickMode || this.isSolving) return;
+                // 防止點到盤子觸發兩次 (雖然 e.target 會區分，但保險)
+                if (e.target.classList.contains('disc')) return; 
+                this.handleClickTower(tIdx);
+            };
+        });
+    }
+
+    addInteraction(discEl, tIdx) {
+        if (this.clickMode) {
+            discEl.onclick = (e) => {
+                e.stopPropagation(); // 阻止冒泡到 tower
+                // 只有最上面的盤子能選
+                if (this.towers[tIdx][this.towers[tIdx].length-1] !== parseInt(discEl.dataset.size)) return;
+                this.handleClickTower(tIdx);
+            };
+        } else {
+            // 拖曳模式
+            discEl.onmousedown = (e) => this.handleDragStart(e, discEl, tIdx);
+            discEl.ontouchstart = (e) => this.handleDragStart(e, discEl, tIdx);
+        }
+    }
+
+    // --- 點擊模式邏輯 ---
+    handleClickTower(tIdx) {
+        // 若尚未選取，且該柱有盤子 -> 選取
+        if (this.selectedTower === null) {
+            if (this.towers[tIdx].length > 0) {
+                this.selectedTower = tIdx;
+                this.say("選好了，要放到哪裡？");
+                this.render();
+            } else {
+                this.say("那根柱子是空的喔！");
+            }
+        } 
+        // 若已選取
+        else {
+            if (this.selectedTower === tIdx) {
+                // 點自己 -> 取消
+                this.selectedTower = null;
+                this.say("取消選取");
+                this.render();
+            } else {
+                // 點別人 -> 移動
+                const success = this.moveDisc(this.selectedTower, tIdx);
+                this.selectedTower = null;
+                if (!success) this.render(); // 若失敗需重繪以移除選取狀態
+            }
+        }
+    }
+
+    // --- 拖曳模式邏輯 (Custom Drag) ---
+    handleDragStart(e, el, fromIdx) {
+        // 只有最上面的盤子能拖
+        if (this.towers[fromIdx][this.towers[fromIdx].length-1] !== parseInt(el.dataset.size)) return;
+        
+        e.preventDefault();
+        AudioSys.init(); // 確保音效啟動
+
+        const startX = e.type.includes('mouse') ? e.clientX : e.touches[0].clientX;
+        const startY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+        const rect = el.getBoundingClientRect();
+        
+        // 設為 fixed 並加 class
+        el.style.width = rect.width + 'px'; // 固定寬度避免變形
+        el.classList.add('dragging');
+        el.classList.add('happy');
+        
+        // 算出滑鼠相對於盤子左上角的偏移
+        const offsetX = startX - rect.left;
+        const offsetY = startY - rect.top;
+
+        const moveHandler = (ev) => {
+            const curX = ev.type.includes('mouse') ? ev.clientX : ev.touches[0].clientX;
+            const curY = ev.type.includes('mouse') ? ev.clientY : ev.touches[0].clientY;
+            
+            el.style.left = (curX - offsetX) + 'px';
+            el.style.top = (curY - offsetY) + 'px';
+
+            // 簡單碰撞偵測高亮目標柱子
+            this.highlightTargetTower(curX, curY);
+        };
+
+        const upHandler = (ev) => {
+            document.removeEventListener('mousemove', moveHandler);
+            document.removeEventListener('mouseup', upHandler);
+            document.removeEventListener('touchmove', moveHandler);
+            document.removeEventListener('touchend', upHandler);
+
+            const curX = ev.type.includes('mouse') ? ev.clientX : ev.changedTouches[0].clientX;
+            const curY = ev.type.includes('mouse') ? ev.clientY : ev.changedTouches[0].clientY;
+
+            // 判斷落在哪個柱子範圍內
+            const targetIdx = this.detectDropTarget(curX, curY);
+
+            if (targetIdx !== null && targetIdx !== fromIdx) {
+                const success = this.moveDisc(fromIdx, targetIdx);
+                if (!success) this.render(); // 移動失敗(規則不符)重置
+            } else {
+                this.render(); // 回到原位
+            }
+        };
+
+        document.addEventListener('mousemove', moveHandler);
+        document.addEventListener('mouseup', upHandler);
+        document.addEventListener('touchmove', moveHandler, {passive: false});
+        document.addEventListener('touchend', upHandler);
+    }
+
+    highlightTargetTower(x, y) {
+        this.ui.towers.forEach(t => t.classList.remove('target-hover'));
+        const idx = this.detectDropTarget(x, y);
+        if (idx !== null) this.ui.towers[idx].classList.add('target-hover');
+    }
+
+    detectDropTarget(x, y) {
+        // 簡單判定：X 座標是否在柱子範圍內
+        for (let i = 0; i < 3; i++) {
+            const rect = this.ui.towers[i].getBoundingClientRect();
+            if (x >= rect.left && x <= rect.right && y >= rect.top - 100 && y <= rect.bottom + 100) {
+                return i;
+            }
+        }
+        return null;
+    }
+
+    // --- 自動解題 (遞迴) ---
+    async startAutoSolve() {
+        if (this.moves > 0 && this.towers[2].length !== this.n) {
+            if(!confirm("這會重置當前進度並開始演示，確定嗎？")) return;
+        }
+        
+        this.reset();
+        this.isSolving = true;
+        document.getElementById('btn-solve').innerText = "⏹️ 停止演示";
+        document.getElementById('btn-solve').onclick = () => {
+            this.isSolving = false; // 這會中斷遞迴中的檢查
+            this.reset();
+        };
+
+        this.say("看好囉！這是遞迴的魔法～");
+        await this.hanoi(this.n, 0, 1, 2);
+        
+        if (this.isSolving) { // 確保沒被中斷
+            document.getElementById('btn-solve').innerText = "▶️ 開始演示";
+            document.getElementById('btn-solve').onclick = () => this.startAutoSolve();
+        }
+    }
+
+    async hanoi(n, from, aux, to) {
+        if (!this.isSolving) return;
+        if (n === 1) {
+            this.moveDisc(from, to, true);
+            await new Promise(r => setTimeout(r, this.solveSpeed));
+            return;
+        }
+        await this.hanoi(n - 1, from, to, aux);
+        if (!this.isSolving) return;
+        
+        this.moveDisc(from, to, true);
+        await new Promise(r => setTimeout(r, this.solveSpeed));
+        
+        await this.hanoi(n - 1, aux, from, to);
+    }
+
+    // --- 提示系統 ---
+    // 為了不寫複雜的路徑搜尋，我們用「虛擬執行」一遍標準解法，生成移動序列，比對當前狀態
+    hint() {
+        if (this.isSolving) return;
+
+        // 1. 生成標準解答序列
+        const solution = [];
+        const virtualHanoi = (n, f, a, t) => {
+            if (n===0) return;
+            virtualHanoi(n-1, f, t, a);
+            solution.push({from: f, to: t, disc: n});
+            virtualHanoi(n-1, a, f, t);
+        };
+        virtualHanoi(this.n, 0, 1, 2);
+
+        // 2. 比對當前狀態與解答序列
+        // 這是一個簡化版 Check：我們假設玩家想要走標準路徑。
+        // 我們無法完美知道玩家"現在"偏離到哪，但在簡單情況下，
+        // 我們可以檢查：若玩家從未犯錯，現在應該走到哪一步？
+        // 但如果玩家亂走，這很難。
+        
+        // 更實用的國中教學提示：
+        // 根據遞迴邏輯，找出「當前應該移動的最小合法盤子」使其符合奇偶規律
+        // 或是直接給出「下一步建議」
+        
+        // 這裡採用一個取巧法：模擬一次標準路徑，找到第一個與當前盤面不符的狀態的前一步？
+        // 不，這太複雜。
+        
+        // 使用「目標導向」提示：
+        // 當前最大目標是把 N 移到 C。
+        // 如果 N 在 A 底層：目標是把 N-1 塔移到 B。
+        // 這是一個遞迴的 Hint 函數。
+        
+        const getNextMove = (n, source, aux, target) => {
+            // 找出盤子 n 目前在哪
+            let discLoc = -1;
+            for(let t=0; t<3; t++) {
+                if(this.towers[t].includes(n)) discLoc = t;
+            }
+            
+            // 如果 n 已經在 target 的正確位置（即 target 底部或 target 中已經有 n+1...N）
+            // 在此簡化版，只要 n 在 target 裡就算到位（因為大的不壓小的，它一定在下面）
+            // 但嚴格來說要檢查它下面是否正確。但河內塔只要盤子在柱子上，順序就是固定的。
+            if (discLoc === target) {
+                return getNextMove(n-1, source, target, aux); // 改去處理 n-1，且現在 aux 變成了這一層的 source 角色... 這裡邏輯有點繞
+                // 修正：當 n 到位後，我們的目標是把 n-1 從 (目前 n-1 所在位置) 移到 target (疊在 n 上)
+                // 原本 source 是 0, aux 是 1, target 是 2
+                // 若 n=4 在 C，接下來要處理 n=3，目標是 C。
+                // n=3 此時應該在 B (aux)。如果在 B，我們要做的是 (3, B, A, C)
+                // 這需要動態追蹤。
+            }
+            
+            // 如果 n 不在 target：
+            // 我們的目標是移動 n 從 source -> target。
+            // 前提是：n 上面要空，target 上面要空（或只有比 n 大的）。
+            // 所以子目標是：把 n-1 移到 aux。
+            if (discLoc === source) {
+                return getNextMove(n-1, source, target, aux);
+            } else if (discLoc === aux) {
+                // 如果 n 在 aux (B)，這表示之前可能走錯了？或者是搬 n-1 過程？
+                // 其實標準解法 n 只會從 source 移到 target。
+                // 如果 n 在 aux，我們得把它移到 target。
+                // 前提：把 n-1 移到 source。
+                return getNextMove(n-1, aux, target, source);
+            }
+        };
+
+        // 由於動態追蹤太複雜，我們用最簡單的「奇偶規則」提示：
+        // 若 n 為偶數：奇數盤 A->B->C->A..., 偶數盤 A->C->B->A...
+        // 顯示最上層可移動的盤子建議。
+        
+        // 實作最簡單的 "Smart Hint": 找出最小盤 (1號)，它應該去哪？
+        // 如果 N 是偶數，1號盤走 A->B->C->A...
+        // 如果 N 是奇數，1號盤走 A->C->B->A...
+        // 這只對一半。
+        
+        // 回歸 Prompt 要求：不直接幫全解，給「下一步建議」。
+        // 我們直接計算標準解法的第 (moves + 1) 步是什麼，如果不符合當前現狀，就叫他 Undo。
+        // 如果符合，就提示那一步。
+        
+        const idealMove = solution[this.moves];
+        
+        // 檢查當前盤面是否符合 idealMove 執行前的狀態？
+        // 這太難。
+        
+        // 最終方案：動態遞迴計算 Hint
+        // "為了移動盤子 k 到 目標 T，你需要先將 k-1 移到 輔助柱 X"
+        const suggest = this.solveHint(this.n, 0, 1, 2);
+        if (suggest) {
+            const map = ['A', 'B', 'C'];
+            this.say(`試試看：把盤子 ${suggest.disc} 從 ${map[suggest.from]} 移到 ${map[suggest.to]}`);
+        } else {
+            this.say("你看起來已經完成，或者盤面有點亂，試試撤銷？");
+        }
+    }
+
+    solveHint(n, from, aux, to) {
+        if (n === 0) return null;
+        
+        // 1. 確定盤子 n 在哪
+        let currentPos = -1;
+        for(let i=0; i<3; i++) {
+            if(this.towers[i].includes(n)) currentPos = i;
+        }
+
+        // 2. 如果 n 已經在目標柱 (to) 的底部(或被更大的壓著，但在該柱就是對的)
+        if (currentPos === to) {
+            // n 搞定，接下來看 n-1，它的目標也是 to (疊在 n 上)
+            // 這時候輔助柱變成了 from
+            return this.solveHint(n-1, aux, from, to);
+        }
+
+        // 3. 如果 n 在 from (起點)，我們想移它到 to。
+        // 阻礙是 n 上面的 n-1 塔。
+        // 所以現在的目標是：把 n-1 移到 aux。
+        // 如果 n 上面沒東西，且 to 上面沒比 n 小的東西，那建議就是 移動 n -> to
+        // 檢查 n 是否為該柱頂
+        const isTop = this.towers[currentPos][this.towers[currentPos].length-1] === n;
+        
+        if (currentPos === from) {
+             // 檢查能不能搬 n
+             if (isTop) {
+                 // 檢查目標柱能否放 n
+                 const targetTop = this.towers[to].length ? this.towers[to][this.towers[to].length-1] : Infinity;
+                 if (targetTop > n) {
+                     return {disc: n, from: from, to: to};
+                 }
+             }
+             // 不能搬 n，因為 n 上面有東西，或者目標被擋住
+             // 遞迴子問題：把 n-1 移到 aux
+             return this.solveHint(n-1, from, to, aux);
+        } 
+        
+        // 4. 如果 n 在 aux (跑到暫存區了)，想移到 to
+        // 子問題：把 n-1 移到 from (讓路)
+        else if (currentPos === aux) {
+            if (isTop) {
+                const targetTop = this.towers[to].length ? this.towers[to][this.towers[to].length-1] : Infinity;
+                 if (targetTop > n) {
+                     return {disc: n, from: aux, to: to};
+                 }
+            }
+            return this.solveHint(n-1, aux, to, from); // 注意參數順序
+        }
+        
+        return null;
+    }
+
+}
+
+// 啟動遊戲
+const game = new HanoiGame();
+
+// --- 彩帶特效 (Canvas) ---
+const canvas = document.getElementById('confetti-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function createConfetti() {
+    const colors = ['#FF8BA7', '#4ECDC4', '#FFD93D', '#FF6B6B', '#A18CFF'];
+    for (let i = 0; i < 100; i++) {
+        particles.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height - canvas.height,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            size: Math.random() * 10 + 5,
+            speedY: Math.random() * 3 + 2,
+            speedX: Math.random() * 2 - 1,
+            rotation: Math.random() * 360,
+            rotationSpeed: Math.random() * 10 - 5
+        });
+    }
+}
+
+function confettiLoop() {
+    if (particles.length === 0) createConfetti();
+    
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    particles.forEach((p, index) => {
+        p.y += p.speedY;
+        p.x += p.speedX;
+        p.rotation += p.rotationSpeed;
+        
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation * Math.PI / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+        ctx.restore();
+        
+        if (p.y > canvas.height) {
+            particles.splice(index, 1);
+        }
+    });
+
+    if (particles.length > 0) requestAnimationFrame(confettiLoop);
+}
+
+</script>
+</body>
+</html>
